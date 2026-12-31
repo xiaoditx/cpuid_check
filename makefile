@@ -2,24 +2,24 @@
 # Makefile - cpuid_check 构建脚本（Windows x64 / NASM + MinGW gcc）
 #
 # 目录结构：
-#   src/            源文件：含指令的代码用 .asm，纯常量/数据用 .inc
-#   src/i18n.inc    语言分派（汇编期按 -DLANG=<lang> 选择语言包）
-#   src/i18n/       语言包：zh.inc / en.inc / ja.inc / common.inc
-#   build/          生成物：.obj / .exe
+#   src/             入口 cpuid_check.asm（含 global main）
+#   src/cpu/         采集与识别：collect / vendor / topology / multicore
+#   src/report/      输出：report / report_vendor / report_topology / report_scan / raw
+#   src/cli/         命令行解析与运行时语言选择：args / lang
+#   src/util/        输出与工具子程序：lib
+#   src/include/     .inc 头文件：常量、结构、数据表、语言块
+#   src/include/i18n/ 语言包：zh.inc / en.inc / ja.inc / keys.inc / blocks.inc / common.inc
+#   build/           生成物：.obj / .exe
 #
 # 用法：
-#   make              # 构建中文版（默认语言）build\cpuid_check.exe
-#   make zh           # 同上，显式指定中文
-#   make en           # 构建英语版 build\cpuid_check_en.exe
-#   make ja           # 构建日语版 build\cpuid_check_ja.exe
-#   make all_lang     # 构建全部语言版本
-#   make run          # 构建并运行中文版
+#   make              # 构建 build\cpuid_check.exe（内置中/英/日三语，运行时切换）
+#   make run          # 构建并运行
 #   make clean        # 删除 build/ 目录
 #   make rebuild      # clean + all
 #
 # 自动感知：
-#   - 依赖由 wildcard 收集 src 下全部 .asm/.inc（含 i18n 子目录），新增文件无需改本文件；
-#   - 入口文件自动识别为 src 下包含 "global main" 的 .asm；
+#   - 依赖递归收集 src 下全部 .asm/.inc（含 include/ 与语言包），新增文件无需改本文件；
+#   - 入口文件固定为 src 下包含 "global main" 的 .asm；
 #   - 目标名由入口文件名推导（cpuid_check.asm -> build\cpuid_check.exe）。
 #
 # 仅面向 Windows：汇编器输出 win64 目标、显式使用 cmd.exe 作为配方 shell，
@@ -39,13 +39,52 @@ CC        := gcc
 SRC_DIR   := src
 BUILD_DIR := build
 
-ASMFLAGS  := -f win64 -I $(SRC_DIR)/
-LDFLAGS   := -nostdlib -nostartfiles -Wl,-e,main -no-pie
-LIBS      := -lkernel32
+# ---------------------------- 版本信息（构建期生成） --------------------------
+# 版本号只改仓库根目录的 version 文件；其余信息从 git 与工具链自动读取。
+# 注意：本 make 会吞掉单个 %，供 git / nasm 使用的 % 必须写成 %%
+VERSION      := $(strip $(shell type version 2>nul))
+GIT_HASH     := $(shell git rev-parse --short=7 HEAD 2>nul)
+GIT_DATE     := $(shell git log -1 --format=%%cd --date=short 2>nul)
+GIT_STAMP    := $(shell git log -1 --format=%%ci 2>nul)
+BUILDER      := $(strip $(shell git config user.name 2>nul))
+BUILDER_MAIL := $(strip $(shell git config user.email 2>nul))
+LICENSE      := WTFPL
+PLATFORM     := windows-x86_64
 
-# 依赖：src 下所有源文件（同一编译单元，含语言包）
-SRCS      := $(wildcard $(SRC_DIR)/*.asm) $(wildcard $(SRC_DIR)/*.inc) \
-             $(wildcard $(SRC_DIR)/i18n/*.inc)
+# 缺失时给出占位值，保证非 git 环境（如源码包）仍可构建
+ifeq ($(VERSION),)
+VERSION := 0.0.0
+endif
+ifeq ($(GIT_HASH),)
+GIT_HASH := nogit
+endif
+ifeq ($(GIT_DATE),)
+GIT_DATE := unknown
+endif
+ifeq ($(GIT_STAMP),)
+GIT_STAMP := unknown
+endif
+ifeq ($(BUILDER),)
+BUILDER := unknown
+endif
+
+BUILDER_FULL := $(BUILDER)$(if $(BUILDER_MAIL), <$(BUILDER_MAIL)>)
+NASM_VER     := $(word 3,$(shell $(ASM) -v))
+TOOLCHAIN    := $(ASM) $(NASM_VER), $(CC) $(shell $(CC) -dumpversion)
+
+VERSION_INC := $(BUILD_DIR)/version.inc
+VERSION_INC_WIN := $(subst /,\,$(VERSION_INC))
+
+ASMFLAGS  := -f win64 -I $(SRC_DIR)/ -I $(BUILD_DIR)/
+LDFLAGS   := -nostdlib -nostartfiles -Wl,-e,main -no-pie
+LIBS      := -lkernel32 -ladvapi32
+
+# 依赖：src 下所有源文件（同一编译单元，含 include/ 与语言包）
+# 递归收集（最多 4 层子目录），新增子目录或文件无需改本文件
+SRCS      := $(wildcard $(SRC_DIR)/*.asm)   $(wildcard $(SRC_DIR)/*.inc)   \
+             $(wildcard $(SRC_DIR)/*/*.asm) $(wildcard $(SRC_DIR)/*/*.inc) \
+             $(wildcard $(SRC_DIR)/*/*/*.asm) $(wildcard $(SRC_DIR)/*/*/*.inc) \
+             $(wildcard $(SRC_DIR)/*/*/*/*.asm) $(wildcard $(SRC_DIR)/*/*/*/*.inc)
 
 # 入口：src 下包含 "global main" 的 .asm（findstr 输出为 Windows 路径，统一转成 /）
 ENTRY_SRC := $(strip $(subst \,/,$(shell findstr /m /c:"global main" $(SRC_DIR)\*.asm)))
@@ -56,48 +95,48 @@ endif
 
 ENTRY_BASE := $(basename $(notdir $(ENTRY_SRC)))
 
-# 各语言产物：zh（默认）不带后缀，其余语言加 _<lang> 后缀避免互相覆盖
-TARGET_ZH := $(BUILD_DIR)/$(ENTRY_BASE).exe
-TARGET_EN := $(BUILD_DIR)/$(ENTRY_BASE)_en.exe
-TARGET_JA := $(BUILD_DIR)/$(ENTRY_BASE)_ja.exe
+TARGET    := $(BUILD_DIR)/$(ENTRY_BASE).exe
+OBJ       := $(BUILD_DIR)/$(ENTRY_BASE).obj
 
-OBJS := $(BUILD_DIR)/$(ENTRY_BASE).obj \
-        $(BUILD_DIR)/$(ENTRY_BASE)_en.obj \
-        $(BUILD_DIR)/$(ENTRY_BASE)_ja.obj
-
-TARGET_WIN := $(subst /,\,$(TARGET_ZH))
+TARGET_WIN := $(subst /,\,$(TARGET))
 
 # build 目录按需创建（order-only 依赖保证先于汇编）
 $(BUILD_DIR):
 	@if not exist "$(BUILD_DIR)" mkdir "$(BUILD_DIR)"
 
-.PHONY: all zh en ja all_lang clean run rebuild
+.PHONY: all clean run rebuild
 
 # .obj 作为链式规则的中间产物，保留它（否则 make 链接后会自动删除）
-.SECONDARY: $(OBJS)
-.PRECIOUS: $(OBJS)
+.SECONDARY: $(OBJ)
+.PRECIOUS: $(OBJ)
 
-all: zh
-zh: $(TARGET_ZH)
-en: $(TARGET_EN)
-ja: $(TARGET_JA)
-all_lang: zh en ja
+all: $(TARGET)
+
+# 版本信息头文件：内容不变时不更新文件，避免无谓的重编
+.PHONY: FORCE
+FORCE:
+
+$(VERSION_INC): FORCE | $(BUILD_DIR)
+	@echo %%define APP_VERSION "$(VERSION)"> "$(VERSION_INC_WIN).tmp"
+	@echo %%define APP_HASH "$(GIT_HASH)">> "$(VERSION_INC_WIN).tmp"
+	@echo %%define APP_DATE "$(GIT_DATE)">> "$(VERSION_INC_WIN).tmp"
+	@echo %%define APP_STAMP "$(GIT_STAMP)">> "$(VERSION_INC_WIN).tmp"
+	@echo %%define APP_BUILDER "$(BUILDER_FULL)">> "$(VERSION_INC_WIN).tmp"
+	@echo %%define APP_TOOLCHAIN "$(TOOLCHAIN)">> "$(VERSION_INC_WIN).tmp"
+	@echo %%define APP_PLATFORM "$(PLATFORM)">> "$(VERSION_INC_WIN).tmp"
+	@echo %%define APP_LICENSE "$(LICENSE)">> "$(VERSION_INC_WIN).tmp"
+	@fc /b "$(VERSION_INC_WIN)" "$(VERSION_INC_WIN).tmp" >nul 2>&1 || move /y "$(VERSION_INC_WIN).tmp" "$(VERSION_INC_WIN)" >nul
+	@if exist "$(VERSION_INC_WIN).tmp" del /q "$(VERSION_INC_WIN).tmp"
 
 # 链接：.obj -> .exe（无 CRT，入口点 main）
-$(BUILD_DIR)/%.exe: $(BUILD_DIR)/%.obj
+$(TARGET): $(OBJ)
 	$(CC) $(LDFLAGS) $< $(LIBS) -o $@
 
-# 汇编：入口 .asm（连同 %include 的文件）-> .obj，-DLANG 选定界面语言
-$(BUILD_DIR)/%.obj: $(SRC_DIR)/%.asm $(SRCS) | $(BUILD_DIR)
-	$(ASM) $(ASMFLAGS) -DLANG=zh $< -o $@
+# 汇编：入口 .asm（连同 %include 的文件）-> .obj
+$(OBJ): $(SRC_DIR)/$(ENTRY_BASE).asm $(SRCS) $(VERSION_INC) | $(BUILD_DIR)
+	$(ASM) $(ASMFLAGS) $< -o $@
 
-$(BUILD_DIR)/%_en.obj: $(SRC_DIR)/%.asm $(SRCS) | $(BUILD_DIR)
-	$(ASM) $(ASMFLAGS) -DLANG=en $< -o $@
-
-$(BUILD_DIR)/%_ja.obj: $(SRC_DIR)/%.asm $(SRCS) | $(BUILD_DIR)
-	$(ASM) $(ASMFLAGS) -DLANG=ja $< -o $@
-
-run: zh
+run: all
 	@$(TARGET_WIN)
 
 clean:

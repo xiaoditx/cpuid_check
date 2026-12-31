@@ -1,5 +1,5 @@
 ; ===========================================================================
-; src/tables.inc - 特性表、码名表、XSAVE 组件表（.data）
+; src/include/tables.inc - 特性表、码名表、XSAVE 组件表（.data）
 ; ===========================================================================
 section .data
 
@@ -341,11 +341,12 @@ section .data
     MODEL_COUNT equ ($ - modelTable) / MODEL_ENTRY_size
 
 ; ---------------------------- 名称索引表 ----------------------------------
-    cacheTypeNames: dq szNone, szCacheData, szCacheInst, szCacheUnified
-    typeNames:      dq szTypeOEM, szTypeOD, szTypeDual, szTypeReserved
+; 含界面文本的索引表在切换语言时由 LangSetBase（src/cli/lang.asm）
+; 按当前语言填入实际地址，此处只预留槽位。
+    cacheTypeNames: dq 0, 0, 0, 0
+    typeNames:      dq 0, 0, 0, 0
 
     ; 拓扑层级类型名（0 = 其他，1 = SMT，2 = 核心，3 = 模块，4 = 瓦片，5 = 晶粒）
-    topoTypeNames:  dq szTopoTypeOther, szTopoTypeSmt, szTopoTypeCore, \
-                       szTopoTypeModule, szTopoTypeTile, szTopoTypeDie
+    topoTypeNames:  dq 0, 0, 0, 0, 0, 0
 
     hexDigits   db "0123456789ABCDEF"

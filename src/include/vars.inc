@@ -1,5 +1,5 @@
 ; ===========================================================================
-; src/vars.inc - 全局变量（.bss）
+; src/include/vars.inc - 全局变量（.bss）
 ; ===========================================================================
 section .bss
 
@@ -8,12 +8,18 @@ hStdErr         resq 1
 
 ; ---------------- 命令行参数 ----------------
 cmdLineBuf      resb 512
+langScanBuf     resb 512        ; 语言预扫描用的命令行副本（避免与 ParseArgs 互相干扰）
 argRaw          resd 1          ; --raw：只输出原始寄存器
 argCpu          resd 1          ; --cpu / --one-cpu：目标逻辑处理器号
 argOneCpu       resd 1          ; --one-cpu 是否出现
 argScan         resd 1          ; --scan：只输出多处理器一致性对比
 procMask        resq 1          ; 进程可用处理器掩码
 sysMask         resq 1          ; 系统处理器掩码
+
+; ---------------- 运行时界面语言 ----------------
+langBase        resq 1          ; 当前语言指针块基址（指向 langBlockZh/En/Ja）
+langPrefBuf     resb 16         ; 从注册表读回的偏好语言代码
+langRegSize     resd 1          ; RegGetValueA 的缓冲区字节数（传入/传出）
 
 ; ---------------- 原始转储（--raw）寄存器暂存 ----------------
 rawEAX          resd 1

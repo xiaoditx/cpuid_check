@@ -1,10 +1,10 @@
 ; ===========================================================================
-; src/i18n/common.inc - 与语言无关的文本资源（.data）
+; src/include/i18n/common.inc - 与语言无关的文本资源（.data）
 ;
 ; 内容：格式符号、选项字面量、原始转储字段名、子叶十六进制摘要、
 ;       指令集/特性名称、微架构码名、XSAVE 组件名、缓存/AMX 标志名。
 ; 这些文本在中文/英语/日语下完全一致，只在此定义一份。
-; 随语言变化的界面文本见 src/i18n/<lang>.inc。
+; 随语言变化的界面文本见 src/include/i18n/<lang>.inc。
 ; ===========================================================================
 section .data
 
@@ -35,8 +35,7 @@ section .data
     szOptHelp       db "--help", 0
     szOptHelpShort  db "-h", 0
 
-    szVerTitle      db "CPUID Check 1.0.0 Windows", 13, 10, 0
-    szVerBuild      db "Build: Xiaoditx", 13, 10, 0
+; ---------------------------- 版本信息（见各语言包） -------------------------
 
 ; ---------------------------- --raw 输出字段 -----------------------------------
     szRawLeaf       db "leaf=0x", 0
@@ -304,7 +303,7 @@ section .data
     STR szCompTileCfg,  "AMX XTILECFG"
     STR szCompTileData, "AMX XTILEDATA"
 
-    ; 微架构码名（产品名，各语言一致；含本地语言后缀的见语言包）
+    ; 微架构码名（产品名，各语言一致，故不随界面语言变化）
     STR szCnMerom,      "Core 2 Merom/Conroe (65nm)"
     STR szCnPenryn,     "Core 2 Penryn/Wolfdale/Yorkfield (45nm)"
     STR szCnBonnell,    "Atom Bonnell"
@@ -350,3 +349,19 @@ section .data
     STR szCnDhyana,     "Hygon Dhyana (Family 18h)"
     STR szCnNetBurst,   "Intel NetBurst (Family 0Fh)"
     STR szCnZhaoxin,    "Zhaoxin / Centaur (Family 6h)"
+    STR szCnBulldozer,  "AMD Bulldozer/Piledriver/Steamroller/Excavator series"
+
+; ---------------------------- 语言选择（选项字面量与注册表） -------------------
+    szOptLang       db "--lang", 0
+    szOptSetLang    db "--set-lang", 0
+    szOptResetLang  db "--reset-lang", 0
+
+    szLangCodeZh    db "zh", 0
+    szLangCodeEn    db "en", 0
+    szLangCodeJa    db "ja", 0
+    szLangCodeAuto  db "auto", 0
+
+    ; 偏好保存位置：HKCU\Software\cpuid_check 的 Lang 值（REG_SZ）
+    szRegSubKey     db "Software\cpuid_check", 0
+    szRegValueLang  db "Lang", 0
+

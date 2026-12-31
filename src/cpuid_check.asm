@@ -1,33 +1,38 @@
 ; ===========================================================================
 ; cpuid_check.asm - Windows x64 CPUID 信息检查程序（主文件）
 ;
-; 汇编: nasm -f win64 -I src/ -DLANG=zh src/cpuid_check.asm -o build/cpuid_check.obj
-; 链接: gcc -nostdlib -nostartfiles -Wl,-e,main -no-pie build/cpuid_check.obj -lkernel32 -o build/cpuid_check.exe
-; 界面语言：-DLANG=zh|en|ja（省略时为 zh），由 makefile 的 zh/en/ja/all_lang 目标传入
+; 汇编: nasm -f win64 -I src/ src/cpuid_check.asm -o build/cpuid_check.obj
+; 链接: gcc -nostdlib -nostartfiles -Wl,-e,main -no-pie build/cpuid_check.obj
+;       -lkernel32 -ladvapi32 -o build/cpuid_check.exe
+; 界面语言：中文/英语/日语三套语言包同时编入同一个可执行文件，运行时切换
+;   （优先级：--lang / --set-lang 参数 > 注册表偏好 > 系统 UI 语言 > 英语）
 ;
-; 源文件组织（均位于 src/，由本文件 %include 进同一编译单元）：
-;   含指令的代码文件用 .asm，纯常量/数据文件用 .inc
-;   cpuid_check.asm   入口：常量、结构、宏、段布局、main 骨架
-;   lib.asm           .text 输出与工具子程序
-;   args.asm          .text 命令行解析、处理器绑定、帮助/版本/错误
-;   raw.asm           .text --raw：原始 CPUID 寄存器转储
-;   vendor.asm        .text 厂商识别（CPUID 0x00 → VENDOR_*）
-;   topology.asm      .text 拓扑采集（CPUID 0x1F / 0x0B）
-;   multicore.asm     .text 多逻辑处理器扫描与一致性对比
-;   report_vendor.asm .text 报告：厂商相关扩展信息
-;   report_topology.asm .text 报告：拓扑结构
-;   report_scan.asm   .text 报告：多逻辑处理器一致性
-;   collect.asm       在 main 内展开：第一阶段 CPUID 采集
-;   report.asm        在 main 内展开：第二阶段输出
-;   vars.inc          .bss  全局变量
-;   vendor.inc        .data 厂商标识比对表 / .bss 厂商标识
-;   topology.inc      .bss  拓扑结构与结果缓冲
-;   multicore.inc     .bss  逻辑处理器记录结构与扫描结果
-;   strings.inc       .data 文本资源聚合（定义 STR 宏并按语言包含语言包）
-;   i18n.inc          .data 按 -DLANG 选择语言包
-;   i18n/common.inc   .data 与语言无关的文本（特性名、码名、格式符号）
-;   i18n/zh|en|ja.inc .data 各语言的界面文本
-;   tables.inc        .data 特性表、码名表、XSAVE 组件表
+; 源文件组织（均位于 src/ 下，由本文件 %include 进同一编译单元）：
+;   含指令的代码文件用 .asm 并按功能分目录，纯常量/数据文件用 .inc 放 include/
+;   cpuid_check.asm    入口：常量、结构、宏、段布局、main 骨架
+;   util/lib.asm       .text 输出与工具子程序
+;   cpu/collect.asm    在 main 内展开：第一阶段 CPUID 采集
+;   cpu/vendor.asm     .text 厂商识别（CPUID 0x00 → VENDOR_*）
+;   cpu/topology.asm   .text 拓扑采集（CPUID 0x1F / 0x0B）
+;   cpu/multicore.asm  .text 多逻辑处理器扫描与一致性对比
+;   report/report.asm  在 main 内展开：第二阶段输出
+;   report/report_vendor.asm   .text 报告：厂商相关扩展信息
+;   report/report_topology.asm .text 报告：拓扑结构
+;   report/report_scan.asm     .text 报告：多逻辑处理器一致性
+;   report/raw.asm             .text --raw：原始 CPUID 寄存器转储
+;   cli/args.asm       .text 命令行解析、处理器绑定、帮助/版本/错误
+;   cli/lang.asm       .text 运行时语言选择与注册表持久化
+;   include/vars.inc          .bss  全局变量
+;   include/vendor.inc        .data 厂商标识比对表 / .bss 厂商标识
+;   include/topology.inc      .bss  拓扑结构与结果缓冲
+;   include/multicore.inc     .bss  逻辑处理器记录结构与扫描结果
+;   include/strings.inc       .data 文本资源聚合（定义 STR 宏并按语言包含语言包）
+;   include/i18n.inc          .data 运行时多语言：语言包与语言指针块
+;   include/i18n/common.inc   .data 与语言无关的文本（特性名、码名、格式符号）
+;   include/i18n/keys.inc     .data 语言块键偏移常量（LK_*）
+;   include/i18n/blocks.inc   .data 各语言指针块（langBlockZh/En/Ja）
+;   include/i18n/zh|en|ja.inc .data 各语言的界面文本（符号带 _zh/_en/_ja 后缀）
+;   include/tables.inc        .data 特性表、码名表、XSAVE 组件表
 ;
 ; 覆盖的 CPUID 叶：
 ;   0x00000000    最高基础功能号 / 厂商 ID
@@ -55,6 +60,10 @@
 ;       --cpu <index> 只解析指定逻辑处理器的 CPUID（0-63，默认 0，启动时绑核）
 ;       --one-cpu     只解析单个处理器（等价于 --cpu 0）
 ;       --scan        只输出全部逻辑处理器的签名/特性一致性对比
+;       --lang <code> 本次运行使用指定界面语言（zh / en / ja / auto）
+;       --set-lang <code>
+;                     保存界面语言偏好到 HKCU\Software\cpuid_check
+;       --reset-lang  清除已保存的偏好，恢复跟随系统语言
 ;       --version     显示版本信息
 ;   -h, --help        显示帮助
 ;
@@ -81,6 +90,10 @@ extern GetActiveProcessorGroupCount
 extern GetActiveProcessorCount
 extern GetThreadGroupAffinity
 extern SetThreadGroupAffinity
+extern GetUserDefaultUILanguage
+extern RegGetValueA
+extern RegSetKeyValueA
+extern RegDeleteKeyValueA
 
 ; ---------------------------- 常量 --------------------------------------
 %define STD_OUTPUT_HANDLE   -11
@@ -97,7 +110,7 @@ extern SetThreadGroupAffinity
 %define ARG_MODE_EXIT0      1       ; 已处理 --help / --version
 %define ARG_MODE_EXIT1      2       ; 参数错误
 
-; 厂商标识（由 CPUID 0x00 的厂商 ID 归一化，见 src/vendor.asm）
+; 厂商标识（由 CPUID 0x00 的厂商 ID 归一化，见 src/cpu/vendor.asm）
 %define VENDOR_UNKNOWN      0       ; 未识别的厂商 ID
 %define VENDOR_INTEL        1
 %define VENDOR_AMD          2
@@ -158,9 +171,24 @@ endstruc
 %endmacro
 
 ; ---------------------------- 宏 ----------------------------------------
+; 语言无关文本：直接取符号地址
 %macro PRINT 1
     lea rcx, [rel %1]
     call PrintStr
+%endmacro
+
+; 界面文本：运行时按 langBase + 键偏移取地址（%1 为 LK_* 键偏移）
+%macro PRINTL 1
+    mov rax, [langBase]
+    mov rcx, [rax + %1]
+    call PrintStr
+%endmacro
+
+; 界面文本：输出到标准错误（%1 为 LK_* 键偏移）
+%macro PRINTLE 1
+    mov rax, [langBase]
+    mov rcx, [rax + %1]
+    call PrintStrErr
 %endmacro
 
 %macro NL 0
@@ -171,29 +199,30 @@ endstruc
 ; ===========================================================================
 ; 数据段
 ; ===========================================================================
-%include "strings.inc"
-%include "tables.inc"
-%include "vendor.inc"
+%include "include/strings.inc"
+%include "include/tables.inc"
+%include "include/vendor.inc"
 
 ; ===========================================================================
 ; 未初始化数据段
 ; ===========================================================================
-%include "vars.inc"
-%include "topology.inc"
-%include "multicore.inc"
+%include "include/vars.inc"
+%include "include/topology.inc"
+%include "include/multicore.inc"
 
 ; ===========================================================================
 ; 代码段
 ; ===========================================================================
-%include "lib.asm"
-%include "vendor.asm"
-%include "topology.asm"
-%include "multicore.asm"
-%include "report_vendor.asm"
-%include "report_topology.asm"
-%include "report_scan.asm"
-%include "args.asm"
-%include "raw.asm"
+%include "util/lib.asm"
+%include "cpu/vendor.asm"
+%include "cpu/topology.asm"
+%include "cpu/multicore.asm"
+%include "report/report_vendor.asm"
+%include "report/report_topology.asm"
+%include "report/report_scan.asm"
+%include "cli/lang.asm"
+%include "cli/args.asm"
+%include "report/raw.asm"
 
 global main
 
@@ -222,17 +251,21 @@ main:
     call GetStdHandle
     mov [hStdErr], rax
 
-    ; 缺省值
-    lea rax, [rel szUnknown]
-    mov [brandPtr], rax
-    mov [modelNamePtr], rax
+    ; 界面语言：系统语言 → 注册表偏好 → 命令行参数
+    call InitLanguage
 
-    ; 命令行参数（--raw / --cpu / --one-cpu / --version / --help）
+    ; 命令行参数（--raw / --cpu / --one-cpu / --version / --help / --lang ...）
     call ParseArgs
     cmp eax, ARG_MODE_EXIT0
     je .m_exit0
     cmp eax, ARG_MODE_EXIT1
     je .m_exit1
+
+    ; 缺省值（最终语言下的“未知”），识别失败时使用
+    mov rax, [langBase]
+    mov rax, [rax + LK_szUnknown]
+    mov [brandPtr], rax
+    mov [modelNamePtr], rax
 
     ; 绑定到目标逻辑处理器：多路系统中只解析指定 CPU 的 CPUID
     call BindCpu
@@ -245,8 +278,8 @@ main:
     cmp dword [argScan], 0
     jne .m_scan
 
-    %include "collect.asm"          ; 第一阶段：采集
-    %include "report.asm"           ; 第二阶段：输出
+    %include "cpu/collect.asm"      ; 第一阶段：采集
+    %include "report/report.asm"    ; 第二阶段：输出
     jmp .m_exit0
 
 .m_scan:

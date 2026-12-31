@@ -16,8 +16,8 @@ DumpRaw:
     push r13
     sub rsp, 28h
 
-    PRINT szRawTitle
-    PRINT szRawScope
+    PRINTL LK_szRawTitle
+    PRINTL LK_szRawScope
 
     ; 最高基础功能号
     xor eax, eax

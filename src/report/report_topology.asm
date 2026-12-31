@@ -1,6 +1,6 @@
 ; ===========================================================================
-; src/report_topology.asm - 报告：拓扑结构小节（.text）
-; 数据来源：CPUID 0x1F / 0x0B（见 src/topology.asm）
+; src/report/report_topology.asm - 报告：拓扑结构小节（.text）
+; 数据来源：CPUID 0x1F / 0x0B（见 src/cpu/topology.asm）
 ; ===========================================================================
 section .text
 
@@ -12,64 +12,64 @@ PrintTopologySection:
     push rsi
     sub rsp, 28h
 
-    PRINT szSecTopo
+    PRINTL LK_szSecTopo
 
     cmp dword [topoInfo+TOPO_INFO.leafUsed], 0
     jne .rt_show
-    PRINT szTopoNone
+    PRINTL LK_szTopoNone
     jmp .rt_exit
 
 .rt_show:
-    PRINT szTopoLeaf
+    PRINTL LK_szTopoLeaf
     mov ecx, [topoInfo+TOPO_INFO.leafUsed]
     mov edx, 8
     call PrintHex0x
     NL
 
-    PRINT szTopoApicId
+    PRINTL LK_szTopoApicId
     mov ecx, [topoInfo+TOPO_INFO.apicId]
     call PrintDec
     NL
 
-    PRINT szTopoThreads
+    PRINTL LK_szTopoThreads
     mov ecx, [topoInfo+TOPO_INFO.threadCount]
     test ecx, ecx
     jz .rt_threads_unknown
     call PrintDec
     jmp .rt_threads_done
 .rt_threads_unknown:
-    PRINT szUnknown
+    PRINTL LK_szUnknown
 .rt_threads_done:
     NL
 
-    PRINT szTopoCores
+    PRINTL LK_szTopoCores
     mov ecx, [topoInfo+TOPO_INFO.coreCount]
     test ecx, ecx
     jz .rt_cores_unknown
     call PrintDec
     jmp .rt_cores_done
 .rt_cores_unknown:
-    PRINT szUnknown
+    PRINTL LK_szUnknown
 .rt_cores_done:
     NL
 
-    PRINT szTopoDies
+    PRINTL LK_szTopoDies
     mov ecx, [topoInfo+TOPO_INFO.dieCount]
     call PrintDec
     NL
 
-    PRINT szTopoLevels
+    PRINTL LK_szTopoLevels
     lea rsi, [rel topoInfo]         ; 带索引寻址不能用 RIP 相对，先取基址
     xor ebx, ebx
 .rt_lvl_loop:
     cmp ebx, [rsi+TOPO_INFO.levelCount]
     jae .rt_exit
 
-    PRINT szTopoLevel
+    PRINTL LK_szTopoLevel
     mov ecx, ebx
     call PrintDec
 
-    PRINT szTopoType
+    PRINTL LK_szTopoType
     mov eax, [rsi + TOPO_INFO.lvlType + rbx*4]
     cmp eax, TOPO_TYPE_DIE
     jbe .rt_type_ok
@@ -79,11 +79,11 @@ PrintTopologySection:
     mov rcx, [rdx + rax*8]
     call PrintStr
 
-    PRINT szTopoShift
+    PRINTL LK_szTopoShift
     mov ecx, [rsi + TOPO_INFO.lvlShift + rbx*4]
     call PrintDec
 
-    PRINT szTopoCount
+    PRINTL LK_szTopoCount
     mov ecx, [rsi + TOPO_INFO.lvlCount + rbx*4]
     call PrintDec
     NL

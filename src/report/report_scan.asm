@@ -1,6 +1,6 @@
 ; ===========================================================================
-; src/report_scan.asm - 报告：多逻辑处理器一致性小节（.text）
-; 调用 src/multicore.asm 的 ScanCpus 取得整机摘要后输出对比表
+; src/report/report_scan.asm - 报告：多逻辑处理器一致性小节（.text）
+; 调用 src/cpu/multicore.asm 的 ScanCpus 取得整机摘要后输出对比表
 ; ===========================================================================
 section .text
 
@@ -14,26 +14,26 @@ PrintScanReport:
 
     call ScanCpus
 
-    PRINT szSecScan
+    PRINTL LK_szSecScan
 
     cmp dword [cpuRecCount], 0
     jne .rs_have
-    PRINT szScanNone
+    PRINTL LK_szScanNone
     NL
     jmp .rs_exit
 
 .rs_have:
-    PRINT szScanGroups
+    PRINTL LK_szScanGroups
     mov ecx, [scanGroupCount]
     call PrintDec
     NL
 
-    PRINT szScanCpus
+    PRINTL LK_szScanCpus
     mov ecx, [scanSystemCpus]
     call PrintDec
     NL
 
-    PRINT szScanScanned
+    PRINTL LK_szScanScanned
     mov ecx, [cpuRecCount]
     call PrintDec
     NL
@@ -41,10 +41,10 @@ PrintScanReport:
     mov eax, [cpuRecCount]
     cmp eax, [scanSystemCpus]
     jae .rs_no_partial
-    PRINT szScanPartial
+    PRINTL LK_szScanPartial
 .rs_no_partial:
 
-    PRINT szScanHeader
+    PRINTL LK_szScanHeader
 
     xor ebx, ebx
     lea rsi, [rel cpuRecs]
@@ -111,7 +111,7 @@ PrintScanReport:
     mov eax, [rsi+CPU_REC.cpuIndex]
     cmp eax, [argCpu]
     jne .rs_row_eol
-    PRINT szScanSrcMark
+    PRINTL LK_szScanSrcMark
 .rs_row_eol:
     NL
 
@@ -123,42 +123,42 @@ PrintScanReport:
     ; --scan 模式下没有上文的单核详细报告，表范围说明不适用
     cmp dword [argScan], 0
     jne .rs_summary_note_done
-    PRINT szScanScopeNote
+    PRINTL LK_szScanScopeNote
 .rs_summary_note_done:
 
     cmp dword [diffUnion], 0
     jne .rs_diff
 
-    PRINT szScanConsistent
+    PRINTL LK_szScanConsistent
     jmp .rs_exit
 
 .rs_diff:
-    PRINT szScanInconsistent
-    PRINT szScanDiffTags
+    PRINTL LK_szScanInconsistent
+    PRINTL LK_szScanDiffTags
 
     test dword [diffUnion], DIFF_VENDOR
     jz .rs_tag_sig
-    PRINT szDiffVendor
+    PRINTL LK_szDiffVendor
 .rs_tag_sig:
     test dword [diffUnion], DIFF_SIG
     jz .rs_tag_maxleaf
-    PRINT szDiffSig
+    PRINTL LK_szDiffSig
 .rs_tag_maxleaf:
     test dword [diffUnion], DIFF_MAXLEAF
     jz .rs_tag_leaf1
-    PRINT szDiffMaxLeaf
+    PRINTL LK_szDiffMaxLeaf
 .rs_tag_leaf1:
     test dword [diffUnion], DIFF_LEAF1
     jz .rs_tag_leaf7
-    PRINT szDiffLeaf1
+    PRINTL LK_szDiffLeaf1
 .rs_tag_leaf7:
     test dword [diffUnion], DIFF_LEAF7
     jz .rs_tag_ext
-    PRINT szDiffLeaf7
+    PRINTL LK_szDiffLeaf7
 .rs_tag_ext:
     test dword [diffUnion], DIFF_EXTL
     jz .rs_tag_done
-    PRINT szDiffExt
+    PRINTL LK_szDiffExt
 .rs_tag_done:
     NL
 

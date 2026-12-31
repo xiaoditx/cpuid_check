@@ -3,68 +3,68 @@
 ; 所有局部标签以 .r_ 开头，避免与 collect.asm 冲突
 ; ===========================================================================
 
-    PRINT szTitle
+    PRINTL LK_szTitle
 
     ; ---------------------------- 采样范围 ----------------------------
     ; 本报告的详细数据只来自绑定的那一个逻辑处理器
-    PRINT szSecScope
-    PRINT szCpuBound
+    PRINTL LK_szSecScope
+    PRINTL LK_szCpuBound
     mov ecx, [argCpu]
     call PrintDec
     NL
 
-    PRINT szScopeCover
+    PRINTL LK_szScopeCover
     mov ecx, 0FFFFh                 ; ALL_PROCESSOR_GROUPS：整机逻辑处理器总数
     call GetActiveProcessorCount
     mov ecx, eax
     call PrintDec
-    PRINT szScopeCoverTail
+    PRINTL LK_szScopeCoverTail
 
     ; ---------------------------- 基础信息 ----------------------------
-    PRINT szSecBasic
+    PRINTL LK_szSecBasic
 
-    PRINT szVendor
+    PRINTL LK_szVendor
     PRINT vendorStr
     NL
 
-    PRINT szBrand
+    PRINTL LK_szBrand
     mov rcx, [brandPtr]
     call PrintStr
     NL
 
-    PRINT szFamily
+    PRINTL LK_szFamily
     mov ecx, [familyDisp]
     call PrintDec
-    PRINT szFamDetail
+    PRINTL LK_szFamDetail
     mov ecx, [familyBase]
     call PrintDec
-    PRINT szCommaExt
+    PRINTL LK_szCommaExt
     mov ecx, [familyExt]
     call PrintDec
     PRINT szRParen
     NL
 
-    PRINT szModel
+    PRINTL LK_szModel
     mov ecx, [modelDisp]
     call PrintDec
-    PRINT szHexDetail
+    PRINTL LK_szHexDetail
     mov ecx, [modelDisp]
     mov edx, 2
     call PrintHexN
     PRINT szRParen
     NL
 
-    PRINT szCodeName
+    PRINTL LK_szCodeName
     mov rcx, [modelNamePtr]
     call PrintStr
     NL
 
-    PRINT szStepping
+    PRINTL LK_szStepping
     mov ecx, [steppingVal]
     call PrintDec
     NL
 
-    PRINT szType
+    PRINTL LK_szType
     mov ecx, [procType]
     call PrintDec
     PRINT szLPar
@@ -75,35 +75,35 @@
     PRINT szRParen
     NL
 
-    PRINT szMaxBasic
+    PRINTL LK_szMaxBasic
     mov ecx, [maxBasic]
     mov edx, 8
     call PrintHex0x
     NL
 
-    PRINT szMaxExt
+    PRINTL LK_szMaxExt
     mov ecx, [maxExt]
     mov edx, 8
     call PrintHex0x
     NL
 
     ; EBX 拓扑字段
-    PRINT szBrandIdx
+    PRINTL LK_szBrandIdx
     mov ecx, [l1EBX]
     and ecx, 0FFh
     call PrintDec
     NL
 
-    PRINT szClflushSize
+    PRINTL LK_szClflushSize
     mov ecx, [l1EBX]
     shr ecx, 8
     and ecx, 0FFh
     shl ecx, 3                      ; 单位是 8 字节
     call PrintDec
-    PRINT szBytesUnit
+    PRINTL LK_szBytesUnit
     NL
 
-    PRINT szLogicalProcs
+    PRINTL LK_szLogicalProcs
     mov ecx, [l1EBX]
     shr ecx, 16
     and ecx, 0FFh
@@ -111,7 +111,7 @@
     NL
 
     ; 本次采样的逻辑处理器见开头的 [采样范围] 小节
-    PRINT szApicId
+    PRINTL LK_szApicId
     mov ecx, [l1EBX]
     shr ecx, 24
     and ecx, 0FFh
@@ -119,73 +119,73 @@
     NL
 
     ; Hypervisor（CPUID 0x01 ECX[31]）
-    PRINT szHypervisor
+    PRINTL LK_szHypervisor
     test dword [l1ECX], 80000000h
     jz .r_hyper_no
-    PRINT szHyperYes
+    PRINTL LK_szHyperYes
     jmp .r_hyper_done
 .r_hyper_no:
-    PRINT szHyperNo
+    PRINTL LK_szHyperNo
 .r_hyper_done:
     NL
 
     ; 64 位长模式（0x80000001 EDX[29]）
-    PRINT szLongMode
+    PRINTL LK_szLongMode
     cmp dword [hasExt], 0
     je .r_lm_unknown
     test dword [e1EDX], 20000000h
     jz .r_lm_no
-    PRINT szSupported
+    PRINTL LK_szSupported
     jmp .r_lm_done
 .r_lm_no:
-    PRINT szUnsupported
+    PRINTL LK_szUnsupported
     jmp .r_lm_done
 .r_lm_unknown:
-    PRINT szUnknown
+    PRINTL LK_szUnknown
 .r_lm_done:
     NL
 
     ; 地址宽度（0x80000008）
-    PRINT szPhysBits
+    PRINTL LK_szPhysBits
     cmp dword [hasAddrLeaf], 0
     je .r_phys_unknown
     mov ecx, [e8EAX]
     and ecx, 0FFh
     call PrintDec
-    PRINT szBitsUnit
+    PRINTL LK_szBitsUnit
     jmp .r_phys_done
 .r_phys_unknown:
-    PRINT szUnknown
+    PRINTL LK_szUnknown
 .r_phys_done:
     NL
 
-    PRINT szLinBits
+    PRINTL LK_szLinBits
     cmp dword [hasAddrLeaf], 0
     je .r_lin_unknown
     mov ecx, [e8EAX]
     shr ecx, 8
     and ecx, 0FFh
     call PrintDec
-    PRINT szBitsUnit
+    PRINTL LK_szBitsUnit
     jmp .r_lin_done
 .r_lin_unknown:
-    PRINT szUnknown
+    PRINTL LK_szUnknown
 .r_lin_done:
     NL
 
     ; 0x80000008 EBX 的厂商化解释见 PrintVendorSection
 
     ; TSC 频率估算
-    PRINT szTscFreq
+    PRINTL LK_szTscFreq
     cmp dword [hasTsc], 0
     je .r_tsc_unknown
     mov rcx, [tscMHz]
     call PrintDec64
     PRINT szMHzUnit
-    PRINT szTscNote
+    PRINTL LK_szTscNote
     jmp .r_tsc_done
 .r_tsc_unknown:
-    PRINT szUnknown
+    PRINTL LK_szUnknown
 .r_tsc_done:
     NL
 
@@ -194,14 +194,14 @@
     call PrintVendorSection
 
     ; ---------------------------- CPUID 0x01 特性 ----------------------------
-    PRINT szSec1EDX
+    PRINTL LK_szSec1EDX
     lea rcx, [rel featureTable1EDX]
     mov edx, FEATURE_COUNT_1EDX
     mov r8d, [l1EDX]
     call PrintFeatures
     NL
 
-    PRINT szSec1ECX
+    PRINTL LK_szSec1ECX
     lea rcx, [rel featureTable1ECX]
     mov edx, FEATURE_COUNT_1ECX
     mov r8d, [l1ECX]
@@ -212,21 +212,21 @@
     cmp dword [maxBasic], 7
     jb .r_skip_7
 
-    PRINT szSec7EBX
+    PRINTL LK_szSec7EBX
     lea rcx, [rel featureTable7EBX]
     mov edx, FEATURE_COUNT_7EBX
     mov r8d, [l7EBX]
     call PrintFeatures
     NL
 
-    PRINT szSec7ECX
+    PRINTL LK_szSec7ECX
     lea rcx, [rel featureTable7ECX]
     mov edx, FEATURE_COUNT_7ECX
     mov r8d, [l7ECX]
     call PrintFeatures
     NL
 
-    PRINT szSec7EDX
+    PRINTL LK_szSec7EDX
     lea rcx, [rel featureTable7EDX]
     mov edx, FEATURE_COUNT_7EDX
     mov r8d, [l7EDX]
@@ -234,7 +234,7 @@
     NL
 
     ; 子叶 1
-    PRINT szSec7S1
+    PRINTL LK_szSec7S1
     PRINT szS1Hex
     mov ecx, [l7s1EAX]
     mov edx, 8
@@ -253,13 +253,13 @@
     call PrintHex0x
     NL
 
-    PRINT szS1Flags
+    PRINTL LK_szS1Flags
     lea rcx, [rel featureTable7S1EAX]
     mov edx, FEATURE_COUNT_7S1EAX
     mov r8d, [l7s1EAX]
     call PrintFeatures
     NL
-    PRINT szS1FlagsEDX
+    PRINTL LK_szS1FlagsEDX
     lea rcx, [rel featureTable7S1EDX]
     mov edx, FEATURE_COUNT_7S1EDX
     mov r8d, [l7s1EDX]
@@ -271,14 +271,14 @@
     cmp dword [hasThermal], 0
     je .r_skip_6
 
-    PRINT szSec6EAX
+    PRINTL LK_szSec6EAX
     lea rcx, [rel featureTable6EAX]
     mov edx, FEATURE_COUNT_6EAX
     mov r8d, [l6EAX]
     call PrintFeatures
     NL
 
-    PRINT szSec6ECX
+    PRINTL LK_szSec6ECX
     lea rcx, [rel featureTable6ECX]
     mov edx, FEATURE_COUNT_6ECX
     mov r8d, [l6ECX]
@@ -287,10 +287,10 @@
 .r_skip_6:
 
     ; ---------------------------- CPUID 0x04 缓存 ----------------------------
-    PRINT szSecCache
+    PRINTL LK_szSecCache
     cmp dword [cacheCount], 0
     jne .r_cache_show
-    PRINT szCacheNone
+    PRINTL LK_szCacheNone
     NL
     jmp .r_cache_done
 .r_cache_show:
@@ -304,63 +304,63 @@
     imul rax, rax, CACHE_ENTRY_size
     add rbx, rax
 
-    PRINT szCacheItem
+    PRINTL LK_szCacheItem
     mov ecx, ebp
     inc ecx
     call PrintDec
-    PRINT szCacheLevel
+    PRINTL LK_szCacheLevel
     mov ecx, [rbx+CACHE_ENTRY.level]
     call PrintDec
-    PRINT szCacheType
+    PRINTL LK_szCacheType
     mov ecx, [rbx+CACHE_ENTRY.type]
     cmp ecx, 3
     jbe .r_cache_type_ok
-    PRINT szUnknown
+    PRINTL LK_szUnknown
     jmp .r_cache_type_done
 .r_cache_type_ok:
     lea rax, [rel cacheTypeNames]
     mov rcx, [rax + rcx*8]
     call PrintStr
 .r_cache_type_done:
-    PRINT szCacheSize
+    PRINTL LK_szCacheSize
     mov ecx, [rbx+CACHE_ENTRY.sizeKB]
     call PrintDec
     PRINT szKBUnit
     NL
 
-    PRINT szCacheDetail
+    PRINTL LK_szCacheDetail
     mov ecx, [rbx+CACHE_ENTRY.lineSize]
     call PrintDec
-    PRINT szBytesUnit
-    PRINT szCacheWays
+    PRINTL LK_szBytesUnit
+    PRINTL LK_szCacheWays
     mov ecx, [rbx+CACHE_ENTRY.ways]
     call PrintDec
-    PRINT szCacheSets
+    PRINTL LK_szCacheSets
     mov ecx, [rbx+CACHE_ENTRY.sets]
     call PrintDec
-    PRINT szCachePart
+    PRINTL LK_szCachePart
     mov ecx, [rbx+CACHE_ENTRY.partitions]
     call PrintDec
-    PRINT szCacheShared
+    PRINTL LK_szCacheShared
     mov ecx, [rbx+CACHE_ENTRY.sharedBy]
     call PrintDec
-    PRINT szCacheCores
+    PRINTL LK_szCacheCores
     mov ecx, [rbx+CACHE_ENTRY.coresPkg]
     call PrintDec
     test dword [rbx+CACHE_ENTRY.eaxFlags], 1
     jz .r_cache_no_selfinit
-    PRINT szSelfInit
+    PRINTL LK_szSelfInit
 .r_cache_no_selfinit:
     test dword [rbx+CACHE_ENTRY.eaxFlags], 2
     jz .r_cache_no_fa
-    PRINT szFullyAssoc
+    PRINTL LK_szFullyAssoc
 .r_cache_no_fa:
     NL
 
     mov eax, [rbx+CACHE_ENTRY.flags]
     test eax, eax
     jz .r_cache_next
-    PRINT szCacheFlags
+    PRINTL LK_szCacheFlags
     lea rcx, [rel featureTableCacheFlags]
     mov edx, FEATURE_COUNT_CACHEFLAGS
     mov r8d, [rbx+CACHE_ENTRY.flags]
@@ -376,8 +376,8 @@
     cmp dword [maxBasic], 0Dh
     jb .r_skip_xsave
 
-    PRINT szSecXsave
-    PRINT szXsaveXcr0
+    PRINTL LK_szSecXsave
+    PRINTL LK_szXsaveXcr0
     mov ecx, [d0EDX]
     mov edx, 8
     call PrintHex0x
@@ -386,19 +386,19 @@
     call PrintHexN
     NL
 
-    PRINT szXsaveEnabled
+    PRINTL LK_szXsaveEnabled
     mov ecx, [d0EBX]
     call PrintDec
-    PRINT szBytesUnit
+    PRINTL LK_szBytesUnit
     NL
 
-    PRINT szXsaveMax
+    PRINTL LK_szXsaveMax
     mov ecx, [d0ECX]
     call PrintDec
-    PRINT szBytesUnit
+    PRINTL LK_szBytesUnit
     NL
 
-    PRINT szXsaveFeats
+    PRINTL LK_szXsaveFeats
     lea rcx, [rel featureTableXsaveFeat]
     mov edx, FEATURE_COUNT_XSAVEFEAT
     mov r8d, [d1EBX]
@@ -414,17 +414,17 @@
     jz .r_xs_done
     cmp dword [rdi+0], 0
     je .r_xs_next
-    PRINT szXcompPrefix
+    PRINTL LK_szXcompPrefix
     mov ecx, [rsi + FEATURE_ENTRY.bit]
     call PrintDec
-    PRINT szXcompName
+    PRINTL LK_szXcompName
     mov rcx, [rsi + FEATURE_ENTRY.namePtr]
     call PrintStr
-    PRINT szXcompSize
+    PRINTL LK_szXcompSize
     mov ecx, [rdi+0]
     call PrintDec
-    PRINT szBytesUnit
-    PRINT szXcompOffset
+    PRINTL LK_szBytesUnit
+    PRINTL LK_szXcompOffset
     mov ecx, [rdi+4]
     mov edx, 8
     call PrintHex0x
@@ -441,14 +441,14 @@
     cmp dword [hasExt], 0
     je .r_skip_ext
 
-    PRINT szSecE1ECX
+    PRINTL LK_szSecE1ECX
     lea rcx, [rel featureTableE1ECX]
     mov edx, FEATURE_COUNT_E1ECX
     mov r8d, [e1ECX]
     call PrintFeatures
     NL
 
-    PRINT szSecE1EDX
+    PRINTL LK_szSecE1EDX
     lea rcx, [rel featureTableE1EDX]
     mov edx, FEATURE_COUNT_E1EDX
     mov r8d, [e1EDX]
@@ -459,19 +459,19 @@
     ; CPUID 0x80000005 / 0x06 的 AMD 缓存描述符已迁移到 report_vendor.asm
 
     ; ---------------------------- AVX / AVX-512 可用性 ----------------------------
-    PRINT szSecAVX
+    PRINTL LK_szSecAVX
 
-    PRINT szOsxsave
+    PRINTL LK_szOsxsave
     test dword [l1ECX], 08000000h
     jz .r_osx_no
-    PRINT szYes
+    PRINTL LK_szYes
     jmp .r_osx_done
 .r_osx_no:
-    PRINT szNo
+    PRINTL LK_szNo
 .r_osx_done:
     NL
 
-    PRINT szXcr0
+    PRINTL LK_szXcr0
     cmp dword [hasXcr0], 0
     je .r_xcr_none
     mov ecx, [xcr0Hi]
@@ -482,89 +482,89 @@
     call PrintHexN
     jmp .r_xcr_done
 .r_xcr_none:
-    PRINT szUnknown
+    PRINTL LK_szUnknown
 .r_xcr_done:
     NL
 
-    PRINT szXmmState
+    PRINTL LK_szXmmState
     mov eax, [xcr0Lo]
     test eax, 1
     jz .r_xmm_no
-    PRINT szYes
+    PRINTL LK_szYes
     jmp .r_xmm_done
 .r_xmm_no:
-    PRINT szNo
+    PRINTL LK_szNo
 .r_xmm_done:
     NL
 
-    PRINT szYmmState
+    PRINTL LK_szYmmState
     mov eax, [xcr0Lo]
     and eax, 6
     cmp eax, 6
     jne .r_ymm_no
-    PRINT szYes
+    PRINTL LK_szYes
     jmp .r_ymm_done
 .r_ymm_no:
-    PRINT szNo
+    PRINTL LK_szNo
 .r_ymm_done:
     NL
 
-    PRINT szZmmState
+    PRINTL LK_szZmmState
     mov eax, [xcr0Lo]
     and eax, 0E0h
     cmp eax, 0E0h
     jne .r_zmm_no
-    PRINT szYes
+    PRINTL LK_szYes
     jmp .r_zmm_done
 .r_zmm_no:
-    PRINT szNo
+    PRINTL LK_szNo
 .r_zmm_done:
     NL
 
-    PRINT szAvxUsable
+    PRINTL LK_szAvxUsable
     cmp dword [avxUsable], 0
     je .r_avx_no
-    PRINT szYes
+    PRINTL LK_szYes
     jmp .r_avx_done
 .r_avx_no:
-    PRINT szNo
+    PRINTL LK_szNo
 .r_avx_done:
     NL
 
-    PRINT szAvx2Usable
+    PRINTL LK_szAvx2Usable
     cmp dword [avx2Usable], 0
     je .r_avx2_no
-    PRINT szYes
+    PRINTL LK_szYes
     jmp .r_avx2_done
 .r_avx2_no:
-    PRINT szNo
+    PRINTL LK_szNo
 .r_avx2_done:
     NL
 
-    PRINT szAvx512Usable
+    PRINTL LK_szAvx512Usable
     cmp dword [avx512Usable], 0
     je .r_avx512_no
-    PRINT szYes
+    PRINTL LK_szYes
     jmp .r_avx512_done
 .r_avx512_no:
-    PRINT szNo
+    PRINTL LK_szNo
 .r_avx512_done:
     NL
 
     cmp dword [hasXcr0], 0
     jne .r_avx_hint_done
-    PRINT szAvxHint
+    PRINTL LK_szAvxHint
 .r_avx_hint_done:
 
     ; ---------------------------- AMX (0x1D / 0x1E) ----------------------------
-    PRINT szSecAMX
+    PRINTL LK_szSecAMX
     cmp dword [hasAmx1D], 0
     jne .r_amx_show
-    PRINT szAmxNone
+    PRINTL LK_szAmxNone
     jmp .r_amx_end
 
 .r_amx_show:
-    PRINT szAmxMaxPalette
+    PRINTL LK_szAmxMaxPalette
     mov ecx, [l1DEAX]
     call PrintDec
     NL
@@ -587,7 +587,7 @@
 .r_amx_tmul:
     cmp dword [hasAmx1E], 0
     je .r_amx_end
-    PRINT szAmxTmulFlags
+    PRINTL LK_szAmxTmulFlags
     lea rcx, [rel featureTable1EEAX]
     mov edx, FEATURE_COUNT_1EEAX
     mov r8d, [l1EEAX]

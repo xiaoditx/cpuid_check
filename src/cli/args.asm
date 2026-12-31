@@ -172,17 +172,20 @@ GetToken:
 ; ---------------------------------------------------------------------------
 PrintHelp:
     sub rsp, 28h
-    PRINT szHelpTitle
-    PRINT szHelpUsage
-    PRINT szHelpRaw
-    PRINT szHelpCpu
-    PRINT szHelpOneCpu
-    PRINT szHelpScan
-    PRINT szHelpVersion
-    PRINT szHelpHelp
-    PRINT szHelpNote1
-    PRINT szHelpNote2
-    PRINT szHelpNote3
+    PRINTL LK_szHelpTitle
+    PRINTL LK_szHelpUsage
+    PRINTL LK_szHelpRaw
+    PRINTL LK_szHelpCpu
+    PRINTL LK_szHelpOneCpu
+    PRINTL LK_szHelpScan
+    PRINTL LK_szHelpVersion
+    PRINTL LK_szHelpLang
+    PRINTL LK_szHelpSetLang
+    PRINTL LK_szHelpResetLang
+    PRINTL LK_szHelpHelp
+    PRINTL LK_szHelpNote1
+    PRINTL LK_szHelpNote2
+    PRINTL LK_szHelpNote3
     add rsp, 28h
     ret
 
@@ -191,8 +194,12 @@ PrintHelp:
 ; ---------------------------------------------------------------------------
 PrintVersion:
     sub rsp, 28h
-    PRINT szVerTitle
-    PRINT szVerBuild
+    PRINTL LK_szVerTitle
+    PRINTL LK_szVerLicense
+    PRINTL LK_szVerBuilder
+    PRINTL LK_szVerDate
+    PRINTL LK_szVerToolchain
+    PRINTL LK_szVerPlatform
     add rsp, 28h
     ret
 
@@ -218,21 +225,9 @@ ParseArgs:
     mov dword [argScan], 0
 
     ; 取命令行并复制到自有缓冲区（原地分词需要可写内存）
-    call GetCommandLineA
-    mov rsi, rax
-    lea rdi, [rel cmdLineBuf]
-    mov ebp, 511
-.pa_copy:
-    mov al, [rsi]
-    mov [rdi], al
-    test al, al
-    jz .pa_copied
-    inc rsi
-    inc rdi
-    dec ebp
-    jnz .pa_copy
-    mov byte [rdi], 0
-.pa_copied:
+    lea rcx, [rel cmdLineBuf]
+    mov edx, 512
+    call CopyCmdLine
     lea rsi, [rel cmdLineBuf]
 
     ; 第一个 token 是程序名，跳过
@@ -287,10 +282,24 @@ ParseArgs:
     call StrEq
     test eax, eax
     jnz .pa_scan
+    mov rcx, r12                    ; --lang <code>
+    lea rdx, [rel szOptLang]
+    call StrEq
+    test eax, eax
+    jnz .pa_lang
+    mov rcx, r12                    ; --set-lang <code>
+    lea rdx, [rel szOptSetLang]
+    call StrEq
+    test eax, eax
+    jnz .pa_setlang
+    mov rcx, r12                    ; --reset-lang
+    lea rdx, [rel szOptResetLang]
+    call StrEq
+    test eax, eax
+    jnz .pa_resetlang
 
     ; 其余一律视为无法识别
-    lea rcx, [rel szErrUnknown]
-    call PrintStrErr
+    PRINTLE LK_szErrUnknown
     mov rcx, r12
     call PrintStrErr
     jmp .pa_err_line
@@ -314,6 +323,68 @@ ParseArgs:
     mov eax, ARG_MODE_EXIT0
     jmp .pa_exit
 
+; ---- 界面语言：本次生效 / 写入偏好 / 清除偏好 ----
+.pa_lang:
+    mov rsi, r13
+    call GetToken
+    test rax, rax
+    jz .pa_missing
+    mov rbx, rax
+    mov r13, rsi
+    mov rcx, rbx
+    call LangSetByCode
+    test eax, eax
+    jnz .pa_badlang
+    jmp .pa_cont
+
+.pa_setlang:
+    mov rsi, r13
+    call GetToken
+    test rax, rax
+    jz .pa_missing
+    mov rbx, rax
+    mov r13, rsi
+    mov rcx, rbx
+    call LangSetByCode
+    test eax, eax
+    jnz .pa_badlang
+    mov rcx, rbx
+    call LangWritePref
+    test eax, eax
+    jnz .pa_regfail
+    PRINTL LK_szLangSet
+    mov rcx, rbx
+    lea rdx, [rel szLangCodeAuto]
+    call StrEq
+    test eax, eax
+    jz .pa_setlang_code
+    PRINTL LK_szLangAuto
+    jmp .pa_setlang_nl
+.pa_setlang_code:
+    mov rcx, rbx
+    call PrintStr
+.pa_setlang_nl:
+    NL
+    mov eax, ARG_MODE_EXIT0
+    jmp .pa_exit
+
+.pa_resetlang:
+    call LangDeletePref
+    call LangApplySystem
+    PRINTL LK_szLangReset
+    mov eax, ARG_MODE_EXIT0
+    jmp .pa_exit
+
+.pa_badlang:
+    PRINTLE LK_szErrLang
+    mov rcx, rbx
+    call PrintStrErr
+    jmp .pa_err_line
+
+.pa_regfail:
+    PRINTLE LK_szErrRegWrite
+    jmp .pa_err_line
+
 .pa_cpu:
     mov rsi, r13
     call GetToken
@@ -331,20 +402,17 @@ ParseArgs:
     jmp .pa_cont
 
 .pa_missing:
-    lea rcx, [rel szErrMissing]
-    call PrintStrErr
+    PRINTLE LK_szErrMissing
     mov rcx, r12
     call PrintStrErr
     jmp .pa_err_line
 .pa_badnum:
-    lea rcx, [rel szErrNumber]
-    call PrintStrErr
+    PRINTLE LK_szErrNumber
     mov rcx, rbx
     call PrintStrErr
     jmp .pa_err_line
 .pa_range:
-    lea rcx, [rel szErrCpuRange]
-    call PrintStrErr
+    PRINTLE LK_szErrCpuRange
 .pa_err_line:
     lea rcx, [rel szNewLine]
     call PrintStrErr
@@ -403,8 +471,7 @@ BindCpu:
     xor eax, eax
     jmp .bc_exit
 .bc_unavail:
-    lea rcx, [rel szErrCpuUnavail]
-    call PrintStrErr
+    PRINTLE LK_szErrCpuUnavail
     lea rcx, [rel szNewLine]
     call PrintStrErr
     mov eax, 1

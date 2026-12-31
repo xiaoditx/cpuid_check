@@ -291,7 +291,7 @@ PrintFeatures:
 .pf_done:
     test r14d, r14d
     jnz .pf_exit
-    PRINT szNone
+    PRINTL LK_szNone
 .pf_exit:
     add rsp, 28h + 8
     pop r15

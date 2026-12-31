@@ -1,0 +1,8 @@
+%define APP_VERSION "1.0.0"
+%define APP_HASH "3e1d8b8"
+%define APP_DATE "2026-12-31"
+%define APP_STAMP "2026-12-31 23:55:02 +0800"
+%define APP_BUILDER "Xiao Di <121000027+xiaoditx@users.noreply.github.com>"
+%define APP_TOOLCHAIN "nasm 3.02, gcc 15.2.0"
+%define APP_PLATFORM "windows-x86_64"
+%define APP_LICENSE "WTFPL"
